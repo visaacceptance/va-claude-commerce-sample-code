@@ -1,0 +1,30 @@
+{
+  "users": [
+    {
+      "user_id": "demo-user",
+      "display_name": "Jason",
+      "loyalty_tier": "ACME Subscription member",
+      "default_location": "Maple Heights",
+      "preferences": {
+        "spending": "usually keeps to the mid-range options",
+        "home": "two-bedroom apartment, no outdoor storage",
+        "household": "partner and a 6-year-old",
+        "pet": "golden retriever named Biscuit",
+        "style": "minimal, neutral colors",
+        "last_name": "Chow",
+        "email": "jason.demo@example.com",
+        "phone": "+1-216-555-0148"
+      }
+    },
+    {
+      "user_id": "demo-user-2",
+      "display_name": "Sam",
+      "loyalty_tier": "Guest",
+      "default_location": "Springfield",
+      "preferences": {
+        "budget": "value-focused",
+        "interests": "trail running, weekend camping"
+      }
+    }
+  ]
+}
