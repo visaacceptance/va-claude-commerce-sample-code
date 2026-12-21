@@ -1,0 +1,47 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.eggs/
+build/
+dist/
+.venv/
+venv/
+ve/
+NexusArtifacts/
+.pytest_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Environment / secrets
+.env
+.env.*
+!.env.example
+examples/*/keys/
+examples/*/logs/
+examples/*/*-web/*.pem
+
+# Node / Next.js (vertical example frontends)
+.npmrc
+node_modules/
+.next/
+next-env.d.ts
+examples/*/*-web/AGENTS.md
+examples/*/*-web/CLAUDE.md
+out/
+*.tsbuildinfo
+npm-debug.log*
+
+
+# Example runtime state. The memory files hold whatever a local demo
+# remembered — personal data in a real deployment — and are never committed.
+examples/*/data/.memory-*.json
+shopping-agent/managed-agents/storefront-mcp-server/.storefront_memory.json
+
+# OS / editor / local tooling
+.DS_Store
+.idea/
+.vscode/
+.claude/
+pyrightconfig.json
