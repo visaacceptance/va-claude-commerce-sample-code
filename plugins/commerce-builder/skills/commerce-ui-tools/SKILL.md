@@ -1,28 +1,25 @@
 ---
 name: commerce-ui-tools
-description: The reference presentation-tool contract, covering server-side enrichment, suggestion chips, the event stream, progressive rendering, both roles' built-in components, and adding a vertical component. Load when building or reviewing how a commerce agent's output reaches a frontend.
+description: The reference presentation-tool contract, covering server-side enrichment, suggestion chips, the event stream, progressive rendering, the built-in components, and adding a vertical component. Load when building or reviewing how a commerce agent's output reaches a frontend.
 ---
 
 # Presentation tools
 
 Paths are in the reference repo: `commerce_common/` is `commerce-common/commerce_common/`, `shopping_agent/` is
-`shopping-agent/core/shopping_agent/`, `merchant_agent/` is `merchant-agent/core/merchant_agent/`.
+`shopping-agent/core/shopping_agent/`.
 
 ## The contract
 
 - A component is a tool. The model's arguments carry its judgment: which ids, in what order, the reason or the
-  note for each, what to compare on. The server joins every fact (title, price, image, metric value, change
-  record) from records tools returned this session, so the frontend never renders a model-authored value.
+  note for each, what to compare on. The server joins every fact (title, price, image) from records tools returned this session, so the frontend never renders a model-authored value.
 - One spec per component: `PresentationComponent` in `commerce_common/presentation.py` names the tool, the
-  `component` string the host renders, the `payload_model` that validates the arguments (each role's
-  `tools/presentation.py`), and the `enrich` hook (each role's `enrichment.py`, collected in `PRESENTATION_COMPONENTS`).
+  `component` string the host renders, the `payload_model` that validates the arguments
+  (`shopping_agent/tools/presentation.py`), and the `enrich` hook (`shopping_agent/enrichment.py`, collected in `PRESENTATION_COMPONENTS`).
 - `run_presentation` in `commerce_common/presentation.py` is the one runner: validate, enrich, emit the `ui` event.
   The model reads the executor's `displayed_text` plus the hook's notes; the enriched payload goes to the host only.
 - An enrich hook drops ids without provenance and appends a note naming them; with nothing left it raises
   `PresentationRefused`, which comes back as a held call when it names a gate and as an error otherwise.
-- Shopping joins from `ShoppingSessionState.seen_products`, the cart, or an order read; merchant joins from
-  `MerchantSessionState.latest_snapshot`, `seen_series`, `seen_campaigns`, `seen_analyses`, `seen_listings`, and `seen_changes`.
-  `enrich_change_preview` also removes model text whose currency or weekday disagrees with the change record.
+- Shopping joins from `ShoppingSessionState.seen_products`, the cart, or an order read.
 - Composition rules (which component ends a turn, text carries the reasoning, cards carry the data) are static
   prompt material; each component's when-to-use line is its tool description (commerce-architecture's layer table).
 
@@ -37,13 +34,12 @@ Paths are in the reference repo: `commerce_common/` is `commerce-common/commerce
 - A round of clean presentation calls that includes `present_suggestions` ends the turn (`round_closes_turn` in
   `commerce_common/turn.py`, `close_on_presentation` in the config): the Messages API loop stops there, and the Agent
   SDK runtimes stop through a `PostToolBatch` hook (`close_on_presentation_hook` in `commerce_common/agent_sdk.py`).
-  Under host approval the merchant prompt says no chip approves or applies.
 
 ## Streaming
 
 The event list is the docstring of `commerce_common/streaming.py`; `to_sse` frames each event and a host ignores
-types it does not know. `ui` carries one enriched component, `ui_partial` the same while its call still streams,
-`cart_update` the whole cart after a cart write, and `change_update` a change record after it moved. `outcome_events`
+types it does not know. `ui` carries one enriched component, `ui_partial` the same while its call still streams, and
+`cart_update` the whole cart after a cart write. `outcome_events`
 in `commerce_common/turn.py` stamps each `ui` event with its call id as `stream_id` and follows it with the
 `tool_result`, whose `status` is `ok`, `error`, or `blocked`. Every tool that is not a presentation tool may take a
 `status` argument first (`with_status` in `commerce_common/execution.py`): a few words for the person waiting, which
@@ -61,21 +57,19 @@ in `commerce_common/turn.py`; every visible change with `eager_partial_frames` o
 carries the same `stream_id` and replaces it. Input that streams as text that is not JSON comes back to the model as
 an error result and the round goes on (`StreamedRound`). Partial
 hooks are synchronous and join from session state only (`partial_products`, `partial_comparison`, `partial_plan`,
-`partial_guide` in `shopping_agent/enrichment.py`; `partial_metrics`, `partial_digest`, `partial_change_preview` in
-`merchant_agent/enrichment.py`).
+`partial_guide` in `shopping_agent/enrichment.py`).
 
 ## Built-in components
 
 - Shopping (`shopping_agent/enrichment.py`): `present_products`, `present_comparison`, `present_plan`, `present_guide`,
   `present_order_status`, `checkout` (renders the cart; charges nothing), `present_suggestions`, and `present_disclosure`,
   registered only with `enable_disclosures` and filled from `StorefrontBackend.get_disclosure`.
-- Merchant (`merchant_agent/enrichment.py`): `present_metrics`, `present_digest`, `present_change_preview`, `present_suggestions`.
 
 ## Adding a vertical component
 
 - Build a `PresentationExtension` (`commerce_common/presentation.py`): the tool description and `input_schema` the
   model sees, the `payload_model` that validates the same shape, the `component` name, and the enrich hook.
-- Pass it as `extra_presentation_tools` to `ShoppingAgent` or `MerchantAgent` (`examples/travel/api/main.py`); on
+- Pass it as `extra_presentation_tools` to `ShoppingAgent` (`examples/travel/api/main.py`); on
   the Agent SDK and MCP paths, subclass the toolset or pass `executor_class=` so the executor receives it as
   `extensions`. `build_tools` rejects a name that collides with a built-in,
   and the extension's bytes join the cached tool list (commerce-prompt-caching).

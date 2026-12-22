@@ -2,9 +2,7 @@
 
 The code calls the Anthropic API by default. Each runtime path has one place where a
 deployment points it at GCP Vertex AI, AWS Bedrock, Microsoft Foundry, or an in-house
-gateway instead. Everything here applies to both roles; the examples use the shopping
-names, and `MerchantAgent`, `merchant_agent_sdk`, and `merchant-agent/managed-agents/`
-substitute one for one.
+gateway instead.
 
 ## Support matrix
 
@@ -13,8 +11,6 @@ substitute one for one.
 | Messages API runtimes | Yes | Yes | Yes | Yes | Yes |
 | Agent SDK runtimes | Yes | Yes | Yes | Yes | Yes |
 | Managed Agents | Yes | No | No¹ | No | Yes² |
-| Merchant analysis, hosted code execution | Yes | No | No | Yes³ | No |
-| Merchant analysis, `execute_analysis_query` | Yes | Yes | Yes | Yes | Yes |
 
 How each path selects the platform:
 
@@ -25,15 +21,7 @@ How each path selects the platform:
 | Managed Agents | `ANTHROPIC_API_URL` for the deploy script | default | — | — | — | `ANTHROPIC_API_URL` |
 
 ¹ See the AWS note below. ² Through a pass-through proxy for the deploy script and session endpoints; see
-"Managed Agents: the endpoint". ³ Foundry deployments hosted on Anthropic
-only.
-
-The two analysis rows apply to merchant deployments with `enable_analysis` on. Hosted code
-execution (`analysis_use_code_execution`) mounts the `code_execution_20260120` server tool,
-which the Anthropic API serves; a Foundry deployment hosted on Anthropic also serves it.
-`MerchantBackend.execute_analysis_query` runs in your infrastructure and returns an
-ordinary tool result, so it works everywhere. The retail example uses the query method and
-mounts the sandbox only when `MERCHANT_ANALYSIS_CODE_EXECUTION=1` is set.
+"Managed Agents: the endpoint".
 
 AWS note: Managed Agents runs on Anthropic-operated infrastructure, so it has no Vertex,
 Bedrock, or Foundry variant. On AWS it is available through
@@ -44,16 +32,14 @@ guide for that route.
 
 ## Model ids
 
-The model is a string in the config. Each role config has `model` and `memory_model`; the
-merchant config adds `analysis_model`. The SDK runtimes copy the model into their options,
+The model is a string in the config. The config has `model` and `memory_model`. The SDK runtimes copy the model into their options,
 and the manifests set it in `agent.yaml`. Nothing else reads the string, so a platform move
 is a config change. Id grammar differs by platform; confirm against your
 platform's catalog.
 
 | Field | Repo default | Anthropic API, gateways | GCP Vertex AI | AWS Bedrock (Mantle) | AWS Bedrock (Invoke API) | Microsoft Foundry |
 |---|---|---|---|---|---|---|
-| Shopping `model` | `claude-sonnet-5` | `claude-sonnet-5` | `claude-sonnet-5` | `anthropic.<SERVED_MODEL>` | `<INFERENCE_PROFILE_ID>` | `claude-sonnet-5` |
-| Merchant `model` | `claude-opus-5` | `claude-opus-5` | `claude-opus-5` | `anthropic.<SERVED_MODEL>` | `<INFERENCE_PROFILE_ID>` | `claude-opus-5` |
+| `model` | `claude-sonnet-5` | `claude-sonnet-5` | `claude-sonnet-5` | `anthropic.<SERVED_MODEL>` | `<INFERENCE_PROFILE_ID>` | `claude-sonnet-5` |
 | `memory_model` | `claude-haiku-4-5-20251001` | `claude-haiku-4-5-20251001` | `claude-haiku-4-5@20251001` | `anthropic.<SERVED_MODEL>` | `<INFERENCE_PROFILE_ID>` | `claude-haiku-4-5` |
 
 - Vertex writes dated snapshots with `@`.
@@ -63,16 +49,16 @@ platform's catalog.
 - Foundry takes the name of a deployment in your resource; the values above are the
   defaults, which match the dateless first-party ids.
 - Managed Agents takes first-party ids.
-- All three model fields go through the same client, so all three must exist on the
+- Both model fields go through the same client, so both must exist on the
   platform it targets.
 
 ## Messages API runtimes: the `client` argument
 
-`ShoppingAgent` and `MerchantAgent` take an optional `client`. Without one they construct
+`ShoppingAgent` takes an optional `client`. Without one it constructs
 `AsyncAnthropic`, which reads `ANTHROPIC_API_KEY`, `ANTHROPIC_AUTH_TOKEN`, and
 `ANTHROPIC_BASE_URL` from the environment; exporting the last two points the example APIs
 at a gateway. With one, every call uses it: the turn loop (`messages.stream`), memory
-extraction, and the analysis delegate (`messages.create`). Any async client in the
+extraction (`messages.create`). Any async client in the
 `anthropic` package fits. The parameter is annotated `AsyncAnthropic`, so a type checker
 needs a `cast` for the platform classes.
 
@@ -174,8 +160,8 @@ ANTHROPIC_API_URL=https://llm-gateway.internal.example \
 ## What the tests cover
 
 `tests/test_platform_seams.py` constructs each platform client with placeholder credentials
-and checks that both Messages API runtimes bind it, and that each environment above reaches
-`ClaudeAgentOptions` in both SDK runtimes. `scripts/verify_all.py` runs both deploy dry
-runs. No test holds cloud credentials, so no live platform conversation runs here; run one
-on your platform before relying on it. To drive either agent with no credentials at all,
+and checks that the Messages API runtime binds it, and that each environment above reaches
+`ClaudeAgentOptions` in the SDK runtime. `scripts/verify_all.py` runs the deploy dry
+run. No test holds cloud credentials, so no live platform conversation runs here; run one
+on your platform before relying on it. To drive the agent with no credentials at all,
 script the model with `commerce_common.testing.FakeClient`.
