@@ -1,15 +1,13 @@
 # Backends: mapping your systems
 
-`StorefrontBackend` and `MerchantBackend` translate your systems into the records the
-agents read. This guide covers identity and credentials, ordered flows, checkout, products
-with options, and missing figures. The method docstrings in each role's `backend.py` and
-`types.py` are the contract. The retail and telecom examples show all of it running.
+`StorefrontBackend` translates your systems into the records the agent reads. This guide
+covers identity and credentials, ordered flows, checkout, and products with options. The
+method docstrings in `shopping_agent/backend.py` and `types.py` are the contract. The retail and telecom examples show all of it running.
 
 ## Step 1: Decide who the caller is and how you authenticate
 
 **Bind identity at session start.** Your host authenticates the caller and starts a session
-with the principal it resolved: a customer id for the shopping agent, a merchant id and an
-operator for the merchant agent. Every backend method receives that session object and
+with the principal it resolved: a customer id. Every backend method receives that session object and
 reads the identity from it. No route and no tool argument ever carries a user id.
 
 **Keep the credential beside the identity.** Whatever your backend needs to call your
@@ -70,15 +68,15 @@ so the next turn knows.
 
 ## Step 4: Map products with options
 
-A product or listing record is one of three shapes:
+A product record is one of three shapes:
 
-| Shape | How to recognize it | What the agents do with it |
+| Shape | How to recognize it | What the agent does with it |
 |---|---|---|
-| Plain | No options | Search returns it; the cart, price updates, and restocks take its id |
-| Family | Has `options`, e.g. size: twin, queen, king | Search returns it; details list its variants. Cart, price, and restock writes need a variant id; pause, promotion, and content edits may name the family |
-| Variant | Has `option_values` (one value per option) and `variant_of` (the family's id) | Returned inside its family's details with its own id, price, and stock; the cart, price updates, and restocks take its id |
+| Plain | No options | Search returns it; the cart takes its id |
+| Family | Has `options`, e.g. size: twin, queen, king | Search returns it; details list its variants. Cart writes need a variant id |
+| Variant | Has `option_values` (one value per option) and `variant_of` (the family's id) | Returned inside its family's details with its own id, price, and stock; the cart takes its id |
 
-A variant's id goes wherever a product or listing id goes; there is no separate variant-id
+A variant's id goes wherever a product id goes; there is no separate variant-id
 field. Family and variant ids share one namespace, so if a parent's platform id can equal a
 child's, prefix the family id in your backend. Search matches option values as well as
 attributes, so a filter like size = king works. A backend that has already resolved every
@@ -123,9 +121,6 @@ product  P-88  "Trail Tee"                 {"product_id": "P-88", "title": "Trai
 
 - Storefront price is the lowest in-stock variant's (a "from" price); a family is in stock
   while any variant is.
-- Portal price is the lowest variant's, in stock or not, so the catalog does not show a move
-  when a size sells out; stock is the sum. The portal reads the per-variant range from the
-  pricing context.
 - Title, description, and image describe the family. A variant may override any field it
   inherits (a color with its own image). Inside the family's details each variant is a
   compact row: id, option values, price, stock, and only the fields that differ.
@@ -144,35 +139,6 @@ family against it.
 stock. The executor relays it and nothing is written. The retail and telecom examples do
 this. Use `NotOffered` and the `enable_*` switches for things the store does not sell at all.
 
-## Step 5: Apply merchant writes to families
-
-| Write | Names | On the family id |
-|---|---|---|
-| Price update | A variant | Held by the executor, which points at the variant ids; "all sizes up 5%" is one item per variant |
-| Restock | A variant | Held the same way |
-| Pause or activate | Either | Takes every variant off sale or back on |
-| Promotion | Either | Expands to one line per variant, each with its own before and after; each counts toward the items-per-change limit |
-| Content edit | Either | Edits shared content; a backend whose variants share the family's content fields refuses those fields on a variant, as the retail example does |
-
-If your domain prices under another field name (a nightly rate, a fare), add it to
-`price_bearing_fields` on the merchant config, or the price cap is not checked.
-
-## Step 6: Return `None` for figures your platform cannot supply
-
-Never return a stand-in zero. Return `None` and say why in a short note.
-
-| Where | What to return |
-|---|---|
-| Business snapshot | `None` for traffic, conversion rate, or average order value it lacks; the note says which |
-| Metric series | An empty series with a note saying why |
-| Campaign | `None` for spend or revenue the channel does not report |
-| Pricing context | `min_price_basis`: whether the floor is the item's cost or a store rule |
-| Inventory alerts, order issues | Alerts and issues derived from stock and orders when the platform has no such object; only the kinds you can compute |
-| Merchant context | A `limitations` list (source and one clause each) for store-wide gaps, such as a short order history |
-
-The retail merchant example returns two limitations: a 90-day order history and an email
-channel that reports no revenue.
-
 ## Where to see it in the examples
 
 - Retail catalog: a mattress by size (one size out of stock, prices that step), a pillowcase
@@ -182,5 +148,4 @@ channel that reports no revenue.
 - Telecom catalog: a phone by storage and color, with an installment per variant.
 - Fixtures author variants compactly under their family; the shared loader fills in the rest
   and derives the options. The wire shape is what the details tool returns.
-- Retail and telecom `merchant_inventory.json` hold the matching variant rows; the retail
-  merchant context shows `limitations`; the entertainment example shows a fixed-order flow.
+- The entertainment example shows a fixed-order flow.

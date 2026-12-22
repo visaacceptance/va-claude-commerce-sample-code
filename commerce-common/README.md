@@ -1,8 +1,8 @@
 # commerce-common (package `commerce_common`)
 
-The mechanisms both agent roles build on. The role packages (`shopping_agent`,
-`merchant_agent`) add their types, prompts, tool contracts, and gates on top; the
-runtimes import both. One module per mechanism:
+The mechanisms the shopping agent builds on. The agent package (`shopping_agent`) adds its
+types, prompts, tool contracts, and gates on top; the runtimes import both. One module per
+mechanism:
 
 | Module | Holds |
 |---|---|
